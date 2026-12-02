@@ -38,6 +38,32 @@ let ish-dmb = DMB.ISH | DMB.OSH | DMB.SY
 let osh-dmb = DMB.OSH | DMB.SY
 let any-dmb = DMB.ISH | DMB.OSH | DMB.SY
 
+(*
+ * OPTIONAL ORDERING EXTENSIONS
+ *
+ * Each extension can be disabled independently by commenting out its active
+ * definition and uncommenting the adjacent zero definition.
+ *)
+
+let ish-rule-device-write-normal =
+  [W & Device]; fencerel(ish-dmb); [M & Normal]
+let osh-rule-device-write-device-via-ish =
+  [W & Device]; fencerel(ish-dmb); [M & Device]
+let osh-rule-device-read-any-via-ish =
+  [R & Device]; fencerel(ish-dmb); [M & (Normal | Device)]
+
+(* ISH: Device write; DMB ISH-or-stronger; Normal access. *)
+let ish-toggle-device-write-normal = ish-rule-device-write-normal
+(* let ish-toggle-device-write-normal = 0 *)
+
+(* OSH: Device write; DMB ISH-or-stronger; any Device access. *)
+let osh-toggle-device-write-device-via-ish = osh-rule-device-write-device-via-ish
+(* let osh-toggle-device-write-device-via-ish = 0 *)
+
+(* OSH: Device read; DMB ISH-or-stronger; any Normal or Device access. *)
+let osh-toggle-device-read-any-via-ish = osh-rule-device-read-any-via-ish
+(* let osh-toggle-device-read-any-via-ish = 0 *)
+
 (* The Arm peripheral-ordering rules apply to a single peripheral.  Tests
  * assign every location participating in one CPU/device interaction to the
  * same Bell region.  Keeping the region identity in this relation prevents
@@ -67,6 +93,8 @@ let osh-ob =
 let osh-bob =
   (  [M & Normal]; fencerel(osh-dmb); [M]
    | [R & Device]; fencerel(osh-dmb); [M & Normal]
+   | osh-toggle-device-write-device-via-ish
+   | osh-toggle-device-read-any-via-ish
    | [M & Device]; fencerel(osh-dmb); [M & Device-GRE]
    | [M & Device-GRE]; fencerel(osh-dmb); [M & Device]
   ) & same-device
@@ -85,13 +113,10 @@ let osh-rw-bob =
  * visible to observers in the issuing PE's Inner Shareable domain. *)
 let ish-ob =
   ([M & device-non-gre]; fencerel(ish-dmb); [M & device-non-gre]) & same-device
-(* Toggle this same-ISH extension by swapping the two definitions below. *)
-let ish-device-write-normal = [W & Device]; fencerel(ish-dmb); [M & Normal]
-(* let ish-device-write-normal = 0 *)
 let ish-bob =
   (  [M & Normal]; fencerel(ish-dmb); [M]
    | [R & Device]; fencerel(ish-dmb); [M & Normal]
-   | ish-device-write-normal
+   | ish-toggle-device-write-normal
    | [M & Device]; fencerel(ish-dmb); [M & Device-GRE]
    | [M & Device-GRE]; fencerel(ish-dmb); [M & Device]
   ) & same-device
